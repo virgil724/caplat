@@ -213,13 +213,38 @@ src, err := mf.Start(mf.Config{Device: "Live Gamer Ultra-Video", Width: 1280, He
 
 ## How this compares
 
-| Tool | Measures | Needs |
+Many published capture card latencies are optical: they time a picture
+appearing on a screen. caplat stops when the frame reaches the program, so
+**its numbers cannot be compared directly with a preview latency**.
+
+| Method | What the number covers | Needs |
 |---|---|---|
-| **caplat** | capture card + capture software | an HDMI cable |
-| [NVIDIA Holoscan latency tool](https://docs.nvidia.com/holoscan/archive/2.4.0/latency_tool.html) | video I/O loopback | NVIDIA dev kits, AJA cards, Linux |
-| [disguise capture latency](https://help.disguise.one/hardware/performance/capture-latency-methodology) | capture cards (barcode in frame) | disguise media servers |
-| [Time Sleuth](https://consolemods.org/wiki/AV:Time_Sleuth), Leo Bodnar lag tester | displays | a photodiode device |
-| stopwatch + phone camera | anything | patience; ±1 frame |
+| **caplat** | output vblank -> frame in the program's memory, for every frame; no preview rendering, no monitor | an HDMI cable |
+| stopwatch + photo | time difference between two pictures on screen (source and preview), including preview rendering and any difference between the monitors | a camera; the stopwatch only advances once per refresh (16.7 ms at 60 Hz), so a single photo can easily be off by about a frame |
+| high-speed camera | same as above, in finer steps (4.2 ms at 240 fps, about 1 ms at 960 fps); still limited by the screens' refresh | a high-speed camera, counting frames |
+| Leo Bodnar lag tester on a full-screen preview ([EposVox's method](https://obsproject.com/forum/resources/capture-card-documentation-latency-decode-modes-formats-more.777/)) | HDMI input -> software preview; the monitor's own lag is measured separately and subtracted, preview rendering is not | a light-sensor device (the one used there: 1080p60 only) |
+| [disguise capture latency](https://help.disguise.one/hardware/performance/capture-latency-methodology) | GPU output -> captured picture back in disguise, in whole frames (barcode in the frame) | disguise media servers |
+| [NVIDIA Holoscan latency tool](https://docs.nvidia.com/holoscan/archive/2.2.0/latency_tool.html) | video I/O loopback, timed step by step; its estimated application time is rounded up to a vsync, plus one frame on the wire | Linux, NVIDIA hardware, an HDMI or AJA capture card |
+
+Lag testers such as Leo Bodnar's and the
+[Time Sleuth](https://consolemods.org/wiki/AV:Time_Sleuth) are made to
+measure displays. Pointed straight at a monitor, they say nothing about a
+capture card.
+
+Before comparing two numbers, check:
+
+- **Start and end points**, and whether the monitor's lag was subtracted.
+- **Passthrough or preview.** Low passthrough latency says nothing about the
+  preview or the capture.
+- **Conditions**: input and capture modes, pixel format, software and capture
+  API. The same GC553 is 18 ms or 60 ms [depending on the capture
+  path](#what-it-found). The 53 ms through OBS above includes its virtual
+  camera, so it is not OBS's preview latency either.
+- **Statistics**: how many samples, and whether the spread is reported. A
+  single number hides jitter.
+
+caplat does not measure what you see in a preview: that also takes rendering,
+the compositor and the monitor. To measure it, use an optical method.
 
 ## Build
 
